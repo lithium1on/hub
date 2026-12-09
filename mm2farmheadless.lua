@@ -45,6 +45,10 @@
       Rendering = true,
       MaxFPS = 60
     },
+    SessionGoal = {
+      Amount = 0, -- 0 disables the goal
+      Metric = "Total" -- "Total", "Coins", or "Candies"
+    },
     Webhooks = {
       Enabled = false,
       Url = "",
@@ -194,6 +198,12 @@ local function Resolve()
     Cfg.AutoVote = {
         Enabled = Root and Bool(V.Enabled, false),
         Maps = Table(V.Maps)
+    }
+
+    local Goal = Table(S.SessionGoal)
+    Cfg.SessionGoal = {
+        Amount = math.floor(Num(Goal.Amount, 0, 0)),
+        Metric = type(Goal.Metric) == "string" and Goal.Metric or "Total"
     }
 
     Cfg.Misc = {
@@ -565,7 +575,10 @@ if Resolve().Misc.AntiAFK then
     end
 end
 
+local SessionGoalReached = false
+
 GuiService.ErrorMessageChanged:Connect(function(ErrorMessage)
+    if SessionGoalReached then return end
     if Resolve().Misc.AutoRejoin and ErrorMessage and ErrorMessage ~= "" then
         local WebhookConfig = GetWebhookConfig()
         local RejoinOptions = GetWebhookEventOptions(WebhookConfig, "Rejoin")
@@ -583,7 +596,9 @@ GuiService.ErrorMessageChanged:Connect(function(ErrorMessage)
             end
         end
         task.wait()
-        TeleportService:TeleportToPlaceInstance(game.PlaceId, CurrentJobId, Player)
+        if not SessionGoalReached then
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, CurrentJobId, Player)
+        end
     end
 end)
 
@@ -1258,15 +1273,24 @@ end
 
 function AutoFarm:DetectCoins()
     self:AddConnection(Gameplay.CoinCollected.OnClientEvent:Connect(function(CoinType, Current, Capacity)
+        if SessionGoalReached then return end
         if type(CoinType) ~= "string" or type(Current) ~= "number" or type(Capacity) ~= "number" then return end
         local Cfg = Resolve()
         if not IsCoinTypeAllowed(Cfg.AutoFarm.AllowedCoinTypes, CoinType) then return end
         if not self.RoundActive or self.BagFull or self.Respawning or self.DiedThisRound then return end
 
+        AddStat(self.SessionStats, CoinType)
         if GetWebhookConfig() then
             AddStat(self.RoundStats, CoinType)
-            AddStat(self.SessionStats, CoinType)
         end
+
+        local Goal = Cfg.SessionGoal
+        if Cfg.Enabled and Goal.Amount > 0 and GetMetricCount(self.SessionStats, Goal.Metric) >= Goal.Amount then
+            SessionGoalReached = true
+            self.Player:Kick(string.format("Session goal reached (%d %s).", Goal.Amount, Goal.Metric))
+            return
+        end
+
         self.LastCollectionAt = os.clock()
         self.StuckFailedChecks = 0
         if self.StuckAlerted then
