@@ -133,8 +133,17 @@ local function ResolveRotation(Value)
     return Vector3.zero
 end
 
+local ResolvedSettings
+local ResolvedSource
+local ResolveAgainAt = 0
+
 local function Resolve()
-    local S = getgenv().Settings
+    local Source = getgenv().Settings
+    local Now = os.clock()
+    if ResolvedSettings and rawequal(Source, ResolvedSource) and Now < ResolveAgainAt then
+        return ResolvedSettings
+    end
+    local S = Table(Source)
     local Root = Bool(S.Enabled, true)
     local AF = Table(S.AutoFarm)
     local M = Table(AF.Method)
@@ -194,6 +203,10 @@ local function Resolve()
         MaxFPS = Num(Misc.MaxFPS, 60, 1)
     }
 
+    -- In-place settings edits are picked up on the next refresh.
+    ResolvedSource = Source
+    ResolvedSettings = Cfg
+    ResolveAgainAt = Now + 0.1
     return Cfg
 end
 
@@ -1534,12 +1547,20 @@ end
 
 function AutoFarm:StartFarmingLoop()
     task.spawn(function()
+        local AppliedRendering
+        local AppliedFPS
         while true do
             task.wait()
 
             local Cfg = Resolve()
-            RunService:Set3dRenderingEnabled(Cfg.Misc.Rendering)
-            if setfpscap then setfpscap(Cfg.Misc.MaxFPS) end
+            if Cfg.Misc.Rendering ~= AppliedRendering then
+                RunService:Set3dRenderingEnabled(Cfg.Misc.Rendering)
+                AppliedRendering = Cfg.Misc.Rendering
+            end
+            if setfpscap and Cfg.Misc.MaxFPS ~= AppliedFPS then
+                setfpscap(Cfg.Misc.MaxFPS)
+                AppliedFPS = Cfg.Misc.MaxFPS
+            end
 
             if not self:CanFarm(Cfg) then
                 if self.Voting then
