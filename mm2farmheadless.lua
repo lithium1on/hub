@@ -46,8 +46,8 @@
       MaxFPS = 60
     },
     SessionGoal = {
-      Amount = 0, -- 0 disables the goal
-      Metric = "Total" -- "Total", "Coins", or "Candies"
+      Amount = 0,
+      Metric = "Total"
     },
     Webhooks = {
       Enabled = false,
@@ -122,8 +122,6 @@ local function ResolveRank(Value)
     return math.max(1, math.floor(tonumber(Value) or 1))
 end
 
--- Rotation is given in degrees. A number tilts the player around the X axis
--- (-90 = face down, 90 = face up); a table gives { X, Y, Z } angles.
 local function ResolveRotation(Value)
     if type(Value) == "number" then
         return Vector3.new(Value, 0, 0)
@@ -213,7 +211,6 @@ local function Resolve()
         MaxFPS = Num(Misc.MaxFPS, 60, 1)
     }
 
-    -- In-place settings edits are picked up on the next refresh.
     ResolvedSource = Source
     ResolvedSettings = Cfg
     ResolveAgainAt = Now + 0.1
@@ -953,10 +950,6 @@ local function UprightRotation(HRP)
     return CFrame.lookAt(Vector3.zero, Flat.Unit)
 end
 
--- Base rotation used while farming. With no Rotation configured this is the
--- normal upright facing; otherwise the configured angles are applied on top of
--- a fixed facing so the pose stays stable even when the player is lying down
--- (a lying player has no usable "flat" look direction to derive a yaw from).
 local function FarmRotation(HRP, Angles)
     if Angles.X == 0 and Angles.Y == 0 and Angles.Z == 0 then
         return UprightRotation(HRP)
@@ -1430,7 +1423,6 @@ function AutoFarm:TweenTo(Goal, Distance, Speed)
     return Tween
 end
 
--- Forces a coin grab. Only done once the player is at the coin; touching from far away gets kicked.
 function AutoFarm:TouchCoin(Coin)
     local HRP = GetHRP(self)
     if typeof(firetouchinterest) ~= "function" then return false end
@@ -1465,7 +1457,6 @@ function AutoFarm:WaitForCoin(Coin, Timeout, SkipTime, Retarget)
         if not Coin.Parent or not Coin:FindFirstChild("TouchInterest") then return true end
         local Cfg = Resolve()
         if not self:CanFarm(Cfg) then return false end
-        -- Arrived (teleport has no tween; tween has finished): force the grab once.
         if not Fired and (not self.CurrentTween or self.CurrentTween.PlaybackState == Enum.PlaybackState.Completed) then
             Fired = true
             self:TouchCoin(Coin)
