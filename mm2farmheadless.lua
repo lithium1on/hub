@@ -1173,10 +1173,7 @@ end
 
 local function GetRoundData()
     local CRC = GetCRC()
-    if not CRC then return nil end
-    local Ok, Data = pcall(CRC.GetLatestPlayerData)
-    if Ok and type(Data) == "table" then return Data end
-    return nil
+    return CRC and CRC.PlayerData or nil
 end
 
 function AutoFarm:GetRole(Target)
