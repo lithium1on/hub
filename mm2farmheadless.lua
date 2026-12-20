@@ -918,7 +918,14 @@ local function GetHumanoid(Self)
 end
 
 function AutoFarm:AddConnection(Conn)
+    for i = #self.Connections, 1, -1 do
+        if not self.Connections[i].Connected then
+            table.remove(self.Connections, i)
+        end
+    end
+
     table.insert(self.Connections, Conn)
+    return Conn
 end
 
 function AutoFarm:CancelTween()
@@ -1126,13 +1133,19 @@ function AutoFarm:HookDeath()
     end))
 
     local function Attach(Char)
+        if self.DeathConnection then
+            self.DeathConnection:Disconnect()
+            self.DeathConnection = nil
+        end
+    
         local Hum = Char:FindFirstChildWhichIsA("Humanoid")
         if not Hum then return end
-        self:AddConnection(Hum.Died:Connect(function()
+    
+        self.DeathConnection = Hum.Died:Connect(function()
             if self.RoundActive and not self.DiedThisRound then
                 self:HandleDeath()
             end
-        end))
+        end)
     end
 
     if self.Player.Character then Attach(self.Player.Character) end
@@ -1434,9 +1447,32 @@ end
 
 function AutoFarm:WatchContainer(Container)
     if self.Watched[Container] then return end
-    self.Watched[Container] = true
-    self:AddConnection(Container.DescendantAdded:Connect(function() self.CoinChange += 1 end))
-    self:AddConnection(Container.DescendantRemoving:Connect(function() self.CoinChange += 1 end))
+
+    local Connections = {}
+    self.Watched[Container] = Connections
+
+    local function Cleanup()
+        for _, Conn in ipairs(Connections) do
+            Conn:Disconnect()
+        end
+
+        table.clear(Connections)
+        self.Watched[Container] = nil
+    end
+
+    Connections[1] = Container.DescendantAdded:Connect(function()
+        self.CoinChange += 1
+    end)
+
+    Connections[2] = Container.DescendantRemoving:Connect(function()
+        self.CoinChange += 1
+    end)
+
+    Connections[3] = Container.AncestryChanged:Connect(function()
+        if not Container:IsDescendantOf(workspace) then
+            Cleanup()
+        end
+    end)
 end
 
 function AutoFarm:WaitForCoinChange(Seconds)
