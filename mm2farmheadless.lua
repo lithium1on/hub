@@ -668,6 +668,7 @@ function AutoFarm:BeginRound(Notify)
     self.RoundStartedAt = os.clock()
     self.RoundStats = NewStats()
     self.RoundActive = true
+    self.Voting = false
     self.RoundReported = false
     self.PreRound = false
     self.BagFull = false
@@ -1087,6 +1088,7 @@ function AutoFarm:HookPreRound()
         end
 
         self.ParkGeneration += 1
+        self.Voting = false
         self:Release()
 
         self.SpawnPos = Part.Position
@@ -1751,6 +1753,15 @@ function AutoFarm:IsVoteOpen()
     return false
 end
 
+function AutoFarm:CanVote(Generation)
+    return (Generation == nil or self.ParkGeneration == Generation)
+        and not self.PreRound
+        and not self.PendingMapPark
+        and not self.RoundActive
+        and Resolve().AutoVote.Enabled
+        and self:IsVoteOpen()
+end
+
 function AutoFarm:FindVoteTarget(Wanted)
     local Pads = self:GetVotePads()
     for _, Want in ipairs(Wanted) do
@@ -1773,7 +1784,8 @@ local function VoteCount(Entry)
     return tonumber(string.match(Entry.Votes.Text, "%d+")) or 0
 end
 
-function AutoFarm:CastVote(Entry)
+function AutoFarm:CastVote(Entry, Generation)
+    if not self:CanVote(Generation) then return end
     local HRP = GetHRP(self)
     if not HRP then return end
     local Before = VoteCount(Entry)
@@ -1782,10 +1794,11 @@ function AutoFarm:CastVote(Entry)
     local End = os.clock() + 1
     repeat
         task.wait()
-    until VoteCount(Entry) > Before or os.clock() >= End or not self:IsVoteOpen()
+    until not self:CanVote(Generation) or VoteCount(Entry) > Before or os.clock() >= End
 end
 
-function AutoFarm:ResetForVote()
+function AutoFarm:ResetForVote(Generation)
+    if not self:CanVote(Generation) then return end
     local Old = GetCharacter(self)
     local Hum = GetHumanoid(self)
     if Hum then
@@ -1796,27 +1809,27 @@ function AutoFarm:ResetForVote()
     local End = os.clock() + 10
     repeat
         task.wait()
-    until (GetCharacter(self) ~= Old and GetHRP(self) and GetHumanoid(self)) or os.clock() >= End or not self:IsVoteOpen()
+    until not self:CanVote(Generation) or (GetCharacter(self) ~= Old and GetHRP(self) and GetHumanoid(self)) or os.clock() >= End
 end
 
 function AutoFarm:StartVoteLoop()
     task.spawn(function()
         while true do
             task.wait(0.2)
-            if Resolve().AutoVote.Enabled and not self.RoundActive and self:IsVoteOpen() then
+            local Generation = self.ParkGeneration
+            if self:CanVote(Generation) then
                 self.Voting = true
                 self:Release()
-                while self:IsVoteOpen() do
+                while self:CanVote(Generation) do
                     local Vote = Resolve().AutoVote
-                    if not Vote.Enabled then break end
                     local Entry = self:FindVoteTarget(Vote.Maps)
                     if not Entry then break end
-                    self:CastVote(Entry)
-                    if not self:IsVoteOpen() then break end
-                    self:ResetForVote()
+                    self:CastVote(Entry, Generation)
+                    if not self:CanVote(Generation) then break end
+                    self:ResetForVote(Generation)
                 end
                 self.Voting = false
-                repeat task.wait(0.2) until not self:IsVoteOpen()
+                repeat task.wait(0.2) until not self:CanVote(Generation)
             end
         end
     end)
