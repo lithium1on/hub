@@ -623,6 +623,8 @@ function AutoFarm.New(Player)
     Self.GravForce = nil
     Self.CoinChange = 0
     Self.PreRound = false
+    Self.PendingMapPark = false
+    Self.ParkGeneration = 0
     Self.SpawnPos = nil
     Self.SessionStartedAt = os.clock()
     Self.RoundStartedAt = nil
@@ -1080,12 +1082,16 @@ end
 
 function AutoFarm:HookPreRound()
     self:AddConnection(Gameplay.TeleportToPart.OnClientEvent:Connect(function(Part)
-        if typeof(Part) ~= "Instance" or not Part:IsA("BasePart") then return end
+        if typeof(Part) ~= "Instance" or not Part:IsA("BasePart") then
+            return
+        end
+
+        self.ParkGeneration += 1
+        self:Release()
+
         self.SpawnPos = Part.Position
         self.PreRound = true
-        self.Parked = false
-        self.ParkedChar = nil
-        self.HoldCF = nil
+        self.PendingMapPark = true
     end))
 end
 
@@ -1559,13 +1565,24 @@ function AutoFarm:ParkAt(Spot, Cfg)
     local Char = GetCharacter(self)
     local HRP = GetHRP(self)
     local Hum = GetHumanoid(self)
+
     if not Char or not HRP or not Hum then return end
 
+    local Generation = self.ParkGeneration
+
     self:CancelTween()
+
+    if self.Anchored then
+        self:Unanchor()
+    end
+
     self:Freeze(Hum)
     HRP.CFrame = CFrame.new(Spot) * UprightRotation(HRP)
     self.Elevated = true
+
     task.wait(Cfg.AutoFarm.Method.FreezeSettle)
+
+    if Generation ~= self.ParkGeneration then return end
 
     if self:WaitingForRound(Resolve()) and GetHRP(self) == HRP then
         self:Anchor()
@@ -1610,6 +1627,26 @@ function AutoFarm:StartFarmingLoop()
                 AppliedFPS = Cfg.Misc.MaxFPS
             end
 
+            if self.PendingMapPark then
+                if Cfg.AutoFarm.Enabled
+                    and Cfg.AutoFarm.PreRound.Enabled
+                    and self.SpawnPos
+                    and not self.DiedThisRound then
+            
+                    if not GetHRP(self) or not GetHumanoid(self) then
+                        continue
+                    end
+            
+                    self.PendingMapPark = false
+                    self:ParkUnderSpawn(Cfg)
+            
+                    task.wait(0.2)
+                    continue
+                else
+                    self.PendingMapPark = false
+                end
+            end
+
             if not self:CanFarm(Cfg) then
                 if self.Voting then
                     self:Release()
@@ -1651,14 +1688,8 @@ function AutoFarm:StartFarmingLoop()
             local Teleport = Method.Type ~= "Tween" or self.Elevated
 
             if self.Anchored then
-                if Teleport then
-                    HRP.CFrame = Goal
-                    task.wait()
-                    self:Unanchor()
-                else
-                    self:Unanchor()
-                    task.wait()
-                end
+                self:Unanchor()
+                task.wait(0.1)
                 HRP = GetHRP(self)
                 Hum = GetHumanoid(self)
                 if not HRP or not Hum then continue end
