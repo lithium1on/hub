@@ -1067,17 +1067,6 @@ function AutoFarm:HookPhysics()
         elseif self.GravForce then
             self:RemoveGravForce()
         end
-
-        if self.Parked and self.HoldCF and self.ParkedChar == GetCharacter(self) then
-            if not HRP.Anchored then
-                HRP.AssemblyLinearVelocity = Vector3.zero
-                HRP.Anchored = true
-                self.Anchored = true
-            end
-            if (HRP.Position - self.HoldCF.Position).Magnitude > 1 then
-                HRP.CFrame = self.HoldCF
-            end
-        end
     end))
 end
 
@@ -1586,8 +1575,7 @@ function AutoFarm:ParkAt(Spot, Cfg)
 
     if Generation ~= self.ParkGeneration then return end
 
-    if self:WaitingForRound(Resolve()) and GetHRP(self) == HRP then
-        self:Anchor()
+    if self:WaitingForRound(Resolve()) and GetHRP(self) == HRP thenz
         self.HoldCF = HRP.CFrame
         self.Parked = true
         self.ParkedChar = Char
@@ -1598,7 +1586,7 @@ function AutoFarm:ParkUnderLobby(Cfg)
     local Char = GetCharacter(self)
     local HRP = GetHRP(self)
     if not Char or not HRP then return end
-    if self.Parked and self.ParkedChar == Char and HRP.Anchored then return end
+    if self.Parked and self.ParkedChar == Char then return end
     local Spot = self:GetLobbySpot(Cfg.AutoFarm.Lobby.Depth)
     if Spot then self:ParkAt(Spot, Cfg) end
 end
@@ -1607,7 +1595,7 @@ function AutoFarm:ParkUnderSpawn(Cfg)
     local Char = GetCharacter(self)
     local HRP = GetHRP(self)
     if not Char or not HRP then return end
-    if self.Parked and self.ParkedChar == Char and HRP.Anchored then return end
+    if self.Parked and self.ParkedChar == Char then return end
     local Spot = self:GetSpawnSpot(Cfg.AutoFarm.PreRound.Depth)
     if Spot then self:ParkAt(Spot, Cfg) end
 end
@@ -1687,7 +1675,7 @@ function AutoFarm:StartFarmingLoop()
 
             local Goal = self:GetGoal(Coin, HRP, Hum, Method.BodyPart, Method.Offset, Method.Rotation)
             local Result = false
-            local Teleport = Method.Type ~= "Tween" or self.Elevated
+            local Teleport = Method.Type ~= "Tween"
 
             if self.Anchored then
                 self:Unanchor()
