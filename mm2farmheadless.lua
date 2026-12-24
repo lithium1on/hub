@@ -1575,7 +1575,7 @@ function AutoFarm:ParkAt(Spot, Cfg)
 
     if Generation ~= self.ParkGeneration then return end
 
-    if self:WaitingForRound(Resolve()) and GetHRP(self) == HRP thenz
+    if self:WaitingForRound(Resolve()) and GetHRP(self) == HRP then
         self.HoldCF = HRP.CFrame
         self.Parked = true
         self.ParkedChar = Char
